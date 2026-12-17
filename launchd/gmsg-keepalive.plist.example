@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Renews the Google login cookies every 10 minutes so the account session never lapses while no gmsg process is running
+  (`gmsg keepalive` does one rotation and exits non-zero if Google rejected the cookies: then run `gmsg login`).
+    1. mkdir -p ~/Library/Logs/gmsg           (launchd does not create the log directory)
+    2. cp this file to ~/Library/LaunchAgents/local.gmsg.keepalive.plist  (adjust the paths if needed)
+    3. launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.gmsg.keepalive.plist
+  Stop it: launchctl bootout gui/$(id -u)/local.gmsg.keepalive
+-->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>local.gmsg.keepalive</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/Users/YOU/go/bin/gmsg</string>
+        <string>keepalive</string>
+    </array>
+    <key>StartInterval</key>
+    <integer>600</integer>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>StandardOutPath</key>
+    <string>/Users/YOU/Library/Logs/gmsg/keepalive.out.log</string>
+    <key>StandardErrorPath</key>
+    <string>/Users/YOU/Library/Logs/gmsg/keepalive.err.log</string>
+</dict>
+</plist>

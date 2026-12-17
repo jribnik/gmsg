@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<title>Messages</title>
+<link id="favicon" rel="icon" type="image/png" href="/favicon.png">
+<script src="/theme.js"></script>
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<div id="app">
+  <header id="topbar">
+    <span class="brand">Messages</span>
+    <span id="status" class="status" title="connection to the phone">connecting…</span>
+  </header>
+  <aside id="side">
+    <div class="side-top">
+      <button id="new" type="button" class="start-chat" title="Message a new number">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M20 2H4a2 2 0 0 0-2 2v18l4-4h14a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2zm0 14H5.2L4 17.2V4h16v12z"/></svg>
+        <span>Start chat</span>
+      </button>
+    </div>
+    <ul id="convs"></ul>
+  </aside>
+  <main id="main">
+    <header class="bar" id="thread-head">
+      <button id="back" type="button" class="icon-btn back" hidden aria-label="Back" title="Back"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20z"/></svg></button>
+      <div id="thread-avatar" class="avatar" hidden></div>
+      <h2 id="thread-title">Select a conversation</h2>
+      <button id="opts" type="button" class="icon-btn opts" aria-label="Options" title="Options" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M12 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm0 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm0 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg></button>
+    </header>
+    <div id="msgs" aria-live="polite">
+      <div id="empty" class="empty">
+        <div class="empty-icon">💬</div>
+        <div>Pick a conversation on the left, or start a new one.</div>
+      </div>
+    </div>
+    <div id="menu" class="menu" role="menu" aria-label="Options" hidden></div>
+    <section id="newconv" hidden>
+      <div class="to-row">
+        <label for="to">To:</label>
+        <div id="chips"></div>
+        <input id="to" type="text" autocomplete="off" placeholder="Type a name, phone number, or email">
+      </div>
+      <div id="nc-list"></div>
+    </section>
+    <div id="typing" hidden aria-live="polite"><span class="dots"><i></i><i></i><i></i></span><span id="typing-text"></span></div>
+    <div id="panel" hidden></div>
+    <form id="compose" autocomplete="off">
+      <div id="tray" hidden></div>
+      <div class="row">
+        <div class="pill">
+          <textarea id="text" rows="1" placeholder="Text message" disabled></textarea>
+          <button id="emoji-btn" type="button" class="icon-btn" disabled aria-label="Emoji" title="Emoji">
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16zM8.5 11a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zm7 0a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM12 17.5c2.3 0 4.3-1.4 5.1-3.5H6.9c.8 2.1 2.8 3.5 5.1 3.5z"/></svg>
+          </button>
+          <button id="gif-btn" type="button" class="icon-btn gif" disabled aria-label="GIF" title="Search GIFs">GIF</button>
+          <button id="attach" type="button" class="icon-btn" disabled aria-label="Attach files" title="Attach pictures, videos or files">
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M16.5 6v11.5a4 4 0 0 1-8 0V5a2.5 2.5 0 0 1 5 0v10.5a1 1 0 0 1-2 0V6H10v9.5a2.5 2.5 0 0 0 5 0V5a4 4 0 0 0-8 0v12.5a5.5 5.5 0 0 0 11 0V6z"/></svg>
+          </button>
+          <input id="file" type="file" multiple hidden>
+        </div>
+        <button id="send" type="submit" disabled aria-label="Send" title="Send"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M4.4 19.4 21 12 4.4 4.6 4.4 10.4 16 12 4.4 13.6z"/></svg></button>
+      </div>
+    </form>
+    <div id="err" role="alert" hidden></div>
+  </main>
+</div>
+<script src="/app.js"></script>
+</body>
+</html>
