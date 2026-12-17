@@ -148,9 +148,15 @@ func TestBrowserRepliesShowTheMessageTheyAnswerAbove(t *testing.T) {
 	js(t, ctx, pickConv+`('Alice')`)
 	time.Sleep(1500 * time.Millisecond)
 	got := js(t, ctx, `[].map.call(document.querySelectorAll('.msg .reply-quote'), function(q){return q.closest('.msg').dataset.id+':'+q.textContent}).join('|')`)
-	for _, want := range []string{"m4:↩ Replied to Alicethe original", "m3:↩ Replied to yourselfmy question"} {
+	for _, want := range []string{"m4:↩ Replied to Alicethe original"} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("missing %q in %q", want, got)
 		}
+	}
+	if strings.Contains(got, "m3:") { // an iPhone reply names no target: never guess one
+		t.Fatalf("an iPhone reply got a guessed quote: %q", got)
+	}
+	if tag := js(t, ctx, `document.querySelector('.msg[data-id="m3"] .reply-tag').textContent`); tag != "↩ Replied to a message" {
+		t.Fatalf("plain tag missing: %q", tag)
 	}
 }

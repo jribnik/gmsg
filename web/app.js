@@ -458,7 +458,8 @@
   }
 
   // The message a reply answers, shown above the reply. A native RCS reply names its target (reply_to). An iPhone's text-form
-  // reply does not, so its target is the nearest earlier message from someone else: a best guess, marked as such.
+  // reply carries no reference at all (checked against the raw protos), so it gets only a plain "Replied to a message" tag:
+  // guessing "the message above" would often be wrong.
   var quotes = {};
   function quoteText(t) {
     var s = (t.text || "").replace(/\s+/g, " ").trim();
@@ -467,19 +468,10 @@
   }
   function attachQuotes() {
     quotes = {};
-    thread.forEach(function (m, i) {
-      if (!m.reply) { return; }
-      var t = null, guess = false;
-      if (m.reply_to) { t = thread.find(function (x) { return x.id === m.reply_to; }); }
-      else {
-        guess = true;
-        for (var j = i - 1; j >= 0 && !t; j--) {
-          var x = thread[j];
-          if (x.system || x.tapback) { continue; }
-          if (x.dir !== m.dir || (x.sender_id || "") !== (m.sender_id || "")) { t = x; }
-        }
-      }
-      quotes[m.id] = t ? { id: t.id, who: t.dir === "out" ? "You" : (t.sender || "them"), text: quoteText(t), guess: guess } : { missing: true };
+    thread.forEach(function (m) {
+      if (!m.reply_to) { return; }
+      var t = thread.find(function (x) { return x.id === m.reply_to; });
+      quotes[m.id] = t ? { id: t.id, who: t.dir === "out" ? "You" : (t.sender || "them"), text: quoteText(t) } : { missing: true };
     });
   }
   function quoteNode(m) {
@@ -488,7 +480,6 @@
     if (q.missing) { box.appendChild(el("div", "rq-who", "↩ Replied to an earlier message")); return box; }
     box.appendChild(el("div", "rq-who", "↩ Replied to " + (q.who === "You" ? "yourself" : q.who)));
     box.appendChild(el("div", "rq-text", q.text || "(no text)"));
-    if (q.guess) { box.title = "iPhone replies don't say which message they answer: this is the most likely one"; }
     box.tabIndex = 0; box.setAttribute("role", "button");
     function jump() {
       var n = msgsEl.querySelector('[data-id="' + (window.CSS && CSS.escape ? CSS.escape(q.id) : q.id) + '"]');
