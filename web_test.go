@@ -37,6 +37,7 @@ type fakeBE struct {
 	err         error
 	avatarCalls int
 	fullReqs    int
+	msgs        []msgView // when set, the thread Messages returns
 }
 
 func (f *fakeBE) Conversations(ctx context.Context, n int) ([]convView, error) {
@@ -51,6 +52,9 @@ func (f *fakeBE) Messages(ctx context.Context, id string, n int) ([]msgView, boo
 	f.mu.Lock()
 	f.askedN = append(f.askedN, n)
 	f.mu.Unlock()
+	if f.msgs != nil {
+		return f.msgs, false, f.err
+	}
 	return []msgView{{ID: "m2", ConversationID: id, Dir: "out", Text: "second", TimeMs: 20}, {ID: "m1", ConversationID: id, Dir: "in", Text: "first", TimeMs: 10}}, f.more, f.err
 }
 

@@ -457,6 +457,48 @@
     return slot;
   }
 
+  // The message a reply answers, shown above the reply. A native RCS reply names its target (reply_to). An iPhone's text-form
+  // reply does not, so its target is the nearest earlier message from someone else: a best guess, marked as such.
+  var quotes = {};
+  function quoteText(t) {
+    var s = (t.text || "").replace(/\s+/g, " ").trim();
+    if (!s && t.media && t.media.length) { s = t.media[0].kind === "video" ? "Video" : t.media[0].kind === "audio" ? "Audio" : t.media[0].kind === "image" ? "Photo" : "Attachment"; }
+    return s.length > 140 ? s.slice(0, 139) + "…" : s;
+  }
+  function attachQuotes() {
+    quotes = {};
+    thread.forEach(function (m, i) {
+      if (!m.reply) { return; }
+      var t = null, guess = false;
+      if (m.reply_to) { t = thread.find(function (x) { return x.id === m.reply_to; }); }
+      else {
+        guess = true;
+        for (var j = i - 1; j >= 0 && !t; j--) {
+          var x = thread[j];
+          if (x.system || x.tapback) { continue; }
+          if (x.dir !== m.dir || (x.sender_id || "") !== (m.sender_id || "")) { t = x; }
+        }
+      }
+      quotes[m.id] = t ? { id: t.id, who: t.dir === "out" ? "You" : (t.sender || "them"), text: quoteText(t), guess: guess } : { missing: true };
+    });
+  }
+  function quoteNode(m) {
+    var q = quotes[m.id], box = el("div", "reply-quote");
+    if (!q) { return el("div", "reply-tag", "↩ Replied to a message"); }
+    if (q.missing) { box.appendChild(el("div", "rq-who", "↩ Replied to an earlier message")); return box; }
+    box.appendChild(el("div", "rq-who", "↩ Replied to " + (q.who === "You" ? "yourself" : q.who)));
+    box.appendChild(el("div", "rq-text", q.text || "(no text)"));
+    if (q.guess) { box.title = "iPhone replies don't say which message they answer: this is the most likely one"; }
+    box.tabIndex = 0; box.setAttribute("role", "button");
+    function jump() {
+      var n = msgsEl.querySelector('[data-id="' + (window.CSS && CSS.escape ? CSS.escape(q.id) : q.id) + '"]');
+      if (n) { n.scrollIntoView({ block: "center", behavior: "smooth" }); n.classList.add("flash"); setTimeout(function () { n.classList.remove("flash"); }, 1400); }
+    }
+    box.addEventListener("click", jump);
+    box.addEventListener("keydown", function (ev) { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); jump(); } });
+    return box;
+  }
+
   function bubble(m) {
     var media = m.media || [];
     var big = !media.length && isBigEmoji(m.text);
@@ -464,7 +506,7 @@
     var d = el("div", "msg " + (m.dir === "out" ? "out" : "in") + (big ? " big" : "") + (hasR ? " has-reactions" : "") +
       (media.length ? " has-media" : "") + (media.length && !m.text ? " media-only" : "") + (/FAIL/.test(m.status || "") ? " failed" : "") + (m.tapback ? " tapback" : ""));
     d.dataset.id = m.id;
-    if (m.reply) { d.appendChild(el("div", "reply-tag", "↩ Replied to a message")); }
+    if (m.reply) { d.appendChild(quoteNode(m)); }
     media.forEach(function (md, i) { d.appendChild(mediaNode(m, md, i)); });
     if (m.text || (!media.length && !m.reply)) {
       var t = el("div", "txt");
@@ -487,7 +529,7 @@
   // message is unchanged is reused as-is, already-loaded media included.
   var bubbleNodes = {}, bubbleCount = 0;
   function cachedBubble(m) {
-    var sig = JSON.stringify(m), hit = bubbleNodes[m.id];
+    var sig = JSON.stringify(m) + (quotes[m.id] ? JSON.stringify(quotes[m.id]) : ""), hit = bubbleNodes[m.id];
     if (hit && hit.sig === sig) { return hit.node; }
     if (!hit) {
       if (++bubbleCount > 800) { // evict what is not on screen; never the bubbles about to be reused
@@ -540,6 +582,7 @@
     var nearBottom = msgsEl.scrollHeight - msgsEl.scrollTop - msgsEl.clientHeight < 80;
     var fromBottom = msgsEl.scrollHeight - msgsEl.scrollTop; // keeps a reader who scrolled up exactly where they were
     msgsEl.textContent = "";
+    attachQuotes();
     if (!thread.length) {
       // "No messages" only once the first fetch for this thread has actually come back empty
       msgsEl.appendChild(el("div", "empty", newMode ? "No messages yet." : current ? (loaded[current.id] ? "No messages yet." : "Loading…") : "Pick a conversation on the left, or start a new one."));

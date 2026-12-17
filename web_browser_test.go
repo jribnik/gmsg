@@ -136,3 +136,21 @@ func TestBrowserSeenMapSurvivesReload(t *testing.T) {
 		t.Fatalf("a thread that was already looked at shows unread after a reload: %q", got)
 	}
 }
+
+func TestBrowserRepliesShowTheMessageTheyAnswerAbove(t *testing.T) {
+	be := &fakeBE{msgs: []msgView{
+		{ID: "m4", Dir: "in", Sender: "Alice", SenderID: "p1", Text: "native answer", TimeMs: 40, Reply: true, ReplyTo: "m1"},
+		{ID: "m3", Dir: "in", Sender: "Alice", SenderID: "p1", Text: "iphone answer", TimeMs: 30, Reply: true},
+		{ID: "m2", Dir: "out", Text: "my question", TimeMs: 20},
+		{ID: "m1", Dir: "in", Sender: "Alice", SenderID: "p1", Text: "the original", TimeMs: 10},
+	}}
+	ctx, _ := browserPage(t, be)
+	js(t, ctx, pickConv+`('Alice')`)
+	time.Sleep(1500 * time.Millisecond)
+	got := js(t, ctx, `[].map.call(document.querySelectorAll('.msg .reply-quote'), function(q){return q.closest('.msg').dataset.id+':'+q.textContent}).join('|')`)
+	for _, want := range []string{"m4:↩ Replied to Alicethe original", "m3:↩ Replied to yourselfmy question"} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("missing %q in %q", want, got)
+		}
+	}
+}

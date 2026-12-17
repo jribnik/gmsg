@@ -5,6 +5,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"go.mau.fi/mautrix-gmessages/pkg/libgm/gmproto"
 	"net/http"
 	"net/url"
 	"strings"
@@ -115,5 +116,15 @@ func TestKeychainServiceNamesAreRestricted(t *testing.T) {
 		if serviceNameRe.MatchString(s) != want {
 			t.Errorf("%q: want %v", s, want)
 		}
+	}
+}
+
+func TestNativeReplyNamesItsTarget(t *testing.T) {
+	m := &gmproto.Message{MessageID: "r1", ConversationID: "c1", ReplyMessage: &gmproto.ReplyMessage{MessageID: "orig"}}
+	if v := msgFromMessage(m); !v.Reply || v.ReplyTo != "orig" {
+		t.Fatalf("%+v", v)
+	}
+	if v := msgFromMessage(&gmproto.Message{MessageID: "x", ReplyMessage: &gmproto.ReplyMessage{MessageID: "x"}}); v.Reply {
+		t.Fatal("a message cannot reply to itself")
 	}
 }

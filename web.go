@@ -97,8 +97,9 @@ type msgView struct {
 	// reactions folded in by foldTapbacks). Tapback marks a message whose text is itself a reaction.
 	Reactions []reactionView `json:"reactions,omitempty"`
 	Tapback   bool           `json:"tapback,omitempty"`
-	System    bool           `json:"system,omitempty"` // a notice from the phone ("RCS chat with …", someone joined): shown as a centred notice
-	Reply     bool           `json:"reply,omitempty"`  // an iPhone reply (the "Replied to a message:" header was removed from Text)
+	System    bool           `json:"system,omitempty"`   // a notice from the phone ("RCS chat with …", someone joined): shown as a centred notice
+	Reply     bool           `json:"reply,omitempty"`    // a reply: an iPhone's ("Replied to a message:" removed from Text) or a native RCS one
+	ReplyTo   string         `json:"reply_to,omitempty"` // a native RCS reply names the message it answers; an iPhone's does not
 	Media     []mediaView    `json:"media,omitempty"`
 	// Link is the preview Google Messages itself made for a link in this message (no fetching on our side).
 	Link    *previewView `json:"link,omitempty"`
@@ -167,6 +168,9 @@ func msgFromMessageIn(m *gmproto.Message, pp people) msgView {
 	}
 	if body, ok := stripReplyHeader(v.Text); ok { // iPhones wrap a reply as "Replied to a message:" + its own text
 		v.Text, v.Reply = body, true
+	}
+	if id := m.GetReplyMessage().GetMessageID(); id != "" && id != v.ID {
+		v.Reply, v.ReplyTo = true, id
 	}
 	v.System = strings.HasPrefix(v.Status, "TOMBSTONE_")
 	if v.System {
