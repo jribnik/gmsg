@@ -12,6 +12,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/google/uuid"
 )
 
 func rotateServer(t *testing.T, h http.HandlerFunc) {
@@ -194,4 +196,43 @@ func TestIsCookie401(t *testing.T) {
 	if !isCookie401(errors.New("fatal listen error: http 401 while polling")) || isCookie401(errors.New("http 500")) || isCookie401(nil) {
 		t.Fatal("isCookie401 wrong")
 	}
+}
+
+// A rotation by another process (the launchd job) must be adopted within seconds, not at the next ten-minute tick: Google
+// stops accepting the old cookies at once, so waiting means minutes of 401 pings and a dead long poll.
+func TestRunningProcessAdoptsAnotherProcessesRotationPromptly(t *testing.T) {
+	keepAliveEnv(t)
+	rotateServer(t, func(w http.ResponseWriter, r *http.Request) {
+		http.SetCookie(w, &http.Cookie{Name: "__Secure-1PSIDTS", Value: "fromgoogle", Path: "/"})
+	})
+	old := rotateWatchEvery
+	rotateWatchEvery = 20 * time.Millisecond
+	t.Cleanup(func() { rotateWatchEvery = old })
+	if err := saveCookies(map[string]string{"SID": "s", "__Secure-1PSIDTS": "v1"}); err != nil {
+		t.Skipf("keychain unavailable here: %v", err)
+	}
+	ad := libgm.NewAuthData()
+	ad.DestRegID = uuid.New()
+	ad.SetCookies(map[string]string{"SID": "s", "__Secure-1PSIDTS": "v1"})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	startKeepAlive(ctx, ad) // its first rotation hits the fake Google and stores "fromgoogle"
+	time.Sleep(100 * time.Millisecond)
+	// another process rotates: stores its cookies, then moves the marker (as keepAlive does)
+	if _, err := saveCookiesGen(map[string]string{"SID": "s", "__Secure-1PSIDTS": "from-launchd"}); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(1100 * time.Millisecond) // the marker has one-second resolution
+	markRotation()
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		ad.CookiesLock.RLock()
+		v := ad.Cookies["__Secure-1PSIDTS"]
+		ad.CookiesLock.RUnlock()
+		if v == "from-launchd" {
+			return
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	t.Fatal("the other process's cookies were not adopted before the next ten-minute tick")
 }

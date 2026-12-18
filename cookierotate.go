@@ -28,6 +28,9 @@ var rotateURL = "https://accounts.google.com/RotateCookies"
 
 const rotateEvery = 10 * time.Minute
 
+// rotateWatchEvery is how often a running process looks at the rotation marker for a rotation done by another process.
+var rotateWatchEvery = 3 * time.Second
+
 var (
 	errCookiesRevoked = errors.New("Google no longer accepts the login cookies; run `gmsg login`")
 	errRotateLimited  = errors.New("Google asked to slow down (429); will retry later")
@@ -207,12 +210,24 @@ func startKeepAlive(ctx context.Context, ad *libgm.AuthData) {
 	go func() { // keeps polling after a revoke: `gmsg login` clears the marker and the next tick adopts the fresh cookies
 		t := time.NewTicker(rotateEvery)
 		defer t.Stop()
+		// Another process (the launchd keepalive job) may rotate between our ticks, and Google stops accepting the old
+		// cookies at once, so our pings and long poll would answer 401 until the next tick. The rotation marker is
+		// written after the new cookies are stored: when it moves, adopt them now.
+		w := time.NewTicker(rotateWatchEvery)
+		defer w.Stop()
+		seen := lastRotation()
 		for {
 			select {
 			case <-ctx.Done():
 				return
 			case <-t.C:
 				run()
+				seen = lastRotation()
+			case <-w.C:
+				if r := lastRotation(); !r.Equal(seen) {
+					seen = r
+					run()
+				}
 			}
 		}
 	}()
