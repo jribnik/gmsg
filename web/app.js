@@ -1304,11 +1304,11 @@
   });
 
   // ---- live events: fetch + stream reader, because EventSource cannot send the token header ----------------------
-  var resync = false;
+  var resync = false, listenFails = 0;
   function listen() {
     fetch("/api/events", { headers: { "X-Gmsg-Token": token } }).then(function (r) {
-      if (!r.ok || !r.body) { throw new Error("events HTTP " + r.status); }
-      setStatus("live", "ok");
+      if (!r.ok || !r.body) { var he = new Error("events HTTP " + r.status); he.http = r.status; throw he; }
+      listenFails = 0; setStatus("live", "ok");
       if (resync) { resync = false; loadConvs(); loadThread(); } // whatever arrived while the stream was down
       var reader = r.body.getReader(), dec = new TextDecoder(), buf = "";
       function pump() {
@@ -1332,9 +1332,12 @@
         });
       }
       return pump();
-    }).catch(function () {
+    }).catch(function (e) {
       cacheClear(); resync = true; // events may have been missed while disconnected
-      setStatus("reconnecting…", "bad");
+      listenFails++;
+      if (e && e.http === 401) { setStatus("old page: reopen the link printed by gmsg web", "bad"); } // the token is per run
+      else if (listenFails >= 3) { setStatus("server not running: start gmsg web", "bad"); }
+      else { setStatus("reconnecting…", "bad"); }
       setTimeout(listen, 3000);
     });
   }
